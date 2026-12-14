@@ -25,7 +25,10 @@ entorno sea reproducible.
 - pgAdmin 4 (incluido con el instalador de PostgreSQL) para crear el rol y las
   bases de datos.
 
-Comprueba el servicio y la disponibilidad de PostgreSQL desde PowerShell:
+Los siguientes comandos de comprobación corresponden a PostgreSQL 17: usan el
+servicio `postgresql-x64-17` y la ruta de instalación de esa versión. El nombre
+del servicio y la ruta del ejecutable pueden variar según la versión instalada;
+ajústalos si utilizas otra versión.
 
 ```powershell
 Get-Service postgresql-x64-17
@@ -58,11 +61,18 @@ En pgAdmin, conectado al PostgreSQL local:
 
 No es necesario instalar Docker ni otro motor de base de datos.
 
-Copia `.env.example` a `.env` (no sobrescribas un `.env` que ya exista) y
-configura sus valores:
+Si `.env` no existe, el siguiente bloque lo copia desde `.env.example`. Si ya
+existe, lo conserva sin modificarlo. Después abre el archivo para editar su
+configuración:
 
 ```powershell
-Copy-Item .env.example .env
+if (-not (Test-Path .env)) {
+    Copy-Item .env.example .env
+    Write-Output ".env creado desde .env.example."
+}
+else {
+    Write-Output ".env ya existe; se conservó sin cambios."
+}
 code .env
 ```
 
@@ -99,6 +109,11 @@ Aplica las migraciones, crea el usuario administrador y ejecuta el servidor:
 
 La API estará disponible en `http://127.0.0.1:8000`. El correo configurado en
 `createsuperuser` se utiliza para obtener un JWT de administrador.
+
+El proyecto no implementa una página de inicio en `/`. Por eso,
+`http://127.0.0.1:8000/` devuelve un `404` esperado y no indica que el servidor
+esté fallando. Para probar la API, utiliza las rutas documentadas, por ejemplo
+`/candidates`, `/votes/statistics` o `/auth/register`.
 
 ## Autenticación y permisos
 
@@ -206,9 +221,10 @@ Respuesta `201 Created`:
 }
 ```
 
-El email es obligatorio como ampliación del modelo original: identifica a la
-persona y permite evitar que sea registrada simultáneamente como votante y
-candidata. `votes` es de solo lectura para el cliente.
+El email es obligatorio como ampliación del modelo original para identificar a
+la persona. El correo debe ser único y no puede estar asociado previamente a
+otro votante o candidato, independientemente de las mayúsculas y minúsculas.
+`votes` es de solo lectura para el cliente.
 
 ### Emitir un voto
 
@@ -220,6 +236,9 @@ JWT. Solicitud a `POST /votes`:
   "candidate_id": 1
 }
 ```
+
+El valor `1` es ilustrativo; en una solicitud real utiliza el `id` devuelto al
+crear el candidato.
 
 Respuesta `201 Created`:
 
@@ -334,30 +353,23 @@ Usa `curl.exe` (no el alias `curl` de PowerShell). Los datos de acceso son
 ejemplos: reemplázalos por credenciales de prueba.
 
 ```powershell
-curl.exe -X POST http://127.0.0.1:8000/auth/register `
+$voterRegistration = curl.exe -X POST http://127.0.0.1:8000/auth/register `
   -H "Content-Type: application/json" `
   --data-raw '{"name":"María López","email":"maria@example.com","password":"Cambiar-Esta-Contraseña-92!"}' |
   ConvertFrom-Json
+$voterRegistration | ConvertTo-Json -Depth 5
 
 $tokens = curl.exe -X POST http://127.0.0.1:8000/auth/token `
   -H "Content-Type: application/json" `
   --data-raw '{"email":"maria@example.com","password":"Cambiar-Esta-Contraseña-92!"}' |
   ConvertFrom-Json
-
-curl.exe http://127.0.0.1:8000/voters/me `
-  -H "Authorization: Bearer $($tokens.access)"
-
-curl.exe -X POST http://127.0.0.1:8000/votes `
-  -H "Content-Type: application/json" `
-  -H "Authorization: Bearer $($tokens.access)" `
-  --data-raw '{"candidate_id":1}'
-
-curl.exe http://127.0.0.1:8000/votes/statistics
 ```
 
-Para operaciones administrativas, obtén un token con las credenciales de un
-administrador creado mediante `createsuperuser` y úsalo al registrar un
-candidato:
+Antes de obtener el JWT administrativo, crea la cuenta con
+`python manage.py createsuperuser`. Usa el mismo correo y la misma contraseña
+configurados para esa cuenta. En el siguiente ejemplo, `admin@example.com` y
+`<admin-password>` son marcadores: reemplázalos por las credenciales reales del
+administrador.
 
 ```powershell
 $adminTokens = curl.exe -X POST http://127.0.0.1:8000/auth/token `
@@ -365,13 +377,29 @@ $adminTokens = curl.exe -X POST http://127.0.0.1:8000/auth/token `
   --data-raw '{"email":"admin@example.com","password":"<admin-password>"}' |
   ConvertFrom-Json
 
-curl.exe -X POST http://127.0.0.1:8000/candidates `
+$candidate = curl.exe -X POST http://127.0.0.1:8000/candidates `
   -H "Content-Type: application/json" `
   -H "Authorization: Bearer $($adminTokens.access)" `
-  --data-raw '{"name":"Ana Pérez","email":"ana@example.com","party":"Verde"}'
+  --data-raw '{"name":"Ana Pérez","email":"ana@example.com","party":"Verde"}' |
+  ConvertFrom-Json
+
+$votePayload = @{ candidate_id = $candidate.id } | ConvertTo-Json -Compress
+curl.exe -X POST http://127.0.0.1:8000/votes `
+  -H "Content-Type: application/json" `
+  -H "Authorization: Bearer $($tokens.access)" `
+  --data-raw $votePayload
+
+curl.exe http://127.0.0.1:8000/voters/me `
+  -H "Authorization: Bearer $($tokens.access)"
+
+curl.exe http://127.0.0.1:8000/votes/statistics
 ```
 
-Las solicitudes se pueden importar también en Postman o Insomnia.
+El voto usa el `id` devuelto en la respuesta de creación del candidato; no se
+asume un identificador fijo. El correo del votante de prueba debe ser nuevo y
+no estar registrado. Las credenciales administrativas deben pertenecer a la
+cuenta creada previamente mediante `python manage.py createsuperuser`. Las
+solicitudes se pueden importar también en Postman o Insomnia.
 
 ## Validaciones y errores
 
