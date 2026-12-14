@@ -1,6 +1,7 @@
 from django.db import models
 from django.db.models import Q
 from django.db.models.functions import Lower
+from django.conf import settings
 
 
 class PersonRole(models.TextChoices):
@@ -30,6 +31,13 @@ class PersonIdentity(models.Model):
 
 
 class Voter(models.Model):
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="voter_profile",
+    )
     identity = models.OneToOneField(
         PersonIdentity,
         on_delete=models.PROTECT,

@@ -51,12 +51,13 @@ def _create_person_record(*, name, email, role, record_model, **record_fields):
         raise
 
 
-def create_voter(*, name, email):
+def create_voter(*, name, email, user=None):
     return _create_person_record(
         name=name,
         email=email,
         role=PersonRole.VOTER,
         record_model=Voter,
+        user=user,
     )
 
 
@@ -106,8 +107,11 @@ def delete_voter(voter_id):
         pk=voter_id
     )
     identity = voter.identity
+    user = voter.user
     voter.delete()
     identity.delete()
+    if user is not None and not user.is_staff and not user.is_superuser:
+        user.delete()
 
 
 @transaction.atomic
