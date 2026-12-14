@@ -103,7 +103,7 @@ Las rutas no llevan barra diagonal final. Las solicitudes a las rutas documentad
 | `DELETE` | `/candidates/{id}` | Eliminar un candidato sin votos |
 | `POST` | `/votes` | Emitir un voto |
 | `GET` | `/votes` | Listar votos |
-| `GET` | `/votes/statistics` | Consultar conteos y porcentajes |
+| `GET` | `/votes/statistics` | Consultar totales de votos y votantes que votaron, y resultados por candidato |
 
 ### Registrar un votante
 
@@ -179,7 +179,7 @@ Respuesta `201 Created`:
 
 ### Estadísticas
 
-`GET /votes/statistics` responde, por ejemplo:
+`total_votes` representa los votos registrados y `total_voters_voted` cuenta los `voter_id` distintos presentes en `Vote`; este último no se deriva de `has_voted`. El porcentaje se calcula por candidato con dos decimales. Por ejemplo, si hay tres votos emitidos por tres votantes:
 
 ```json
 {
@@ -204,7 +204,7 @@ Respuesta `201 Created`:
 }
 ```
 
-La captura corresponde a una respuesta real del endpoint cuando todavía no hay votos:
+Si no hay registros en `Vote`, ambos totales son `0`. Si tampoco hay candidatos, `candidates` es una lista vacía. Esta captura muestra esa respuesta real del endpoint:
 
 ![Respuesta del endpoint de estadísticas](statistics.png)
 
@@ -265,7 +265,7 @@ Las pruebas usan PostgreSQL, no SQLite. La base `test_voting_api` debe existir y
 .\.venv\Scripts\python.exe manage.py test voting --keepdb
 ```
 
-Las pruebas cubren registros, emails duplicados (incluida la restricción directa de PostgreSQL), conflictos de rol, emisión y duplicación de votos, candidatos y votantes inexistentes, actualización de campos, estadísticas con y sin votos, restricciones de eliminación e integridad transaccional.
+Las pruebas cubren registros, emails duplicados (incluida la restricción directa de PostgreSQL), conflictos de rol, emisión y duplicación de votos, candidatos y votantes inexistentes, actualización de campos, estadísticas con y sin votos, el conteo de votantes desde IDs distintos en `Vote` independientemente de `has_voted`, restricciones de eliminación e integridad transaccional.
 
 ## Git y secretos
 
