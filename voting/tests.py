@@ -166,6 +166,7 @@ class VotingApiTests(APITestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total_votes"], 3)
+        self.assertEqual(response.data["total_voters_voted"], 3)
         statistics = {
             item["candidate_id"]: item for item in response.data["candidates"]
         }
@@ -176,11 +177,14 @@ class VotingApiTests(APITestCase):
 
     def test_statistics_without_votes_return_zero_percentages(self):
         candidate = self.post_candidate().data
+        voter = self.post_voter().data
+        Voter.objects.filter(pk=voter["id"]).update(has_voted=True)
 
         response = self.client.get("/votes/statistics")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.data["total_votes"], 0)
+        self.assertEqual(response.data["total_voters_voted"], 0)
         self.assertEqual(
             response.data["candidates"],
             [
@@ -198,7 +202,28 @@ class VotingApiTests(APITestCase):
         response = self.client.get("/votes/statistics")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data, {"total_votes": 0, "candidates": []})
+        self.assertEqual(
+            response.data,
+            {
+                "total_votes": 0,
+                "total_voters_voted": 0,
+                "candidates": [],
+            },
+        )
+
+    def test_statistics_count_vote_rows_not_has_voted(self):
+        voted_voter = self.post_voter(email="voted@example.com").data
+        flag_only_voter = self.post_voter(email="flag@example.com").data
+        candidate = self.post_candidate().data
+        self.post_vote(voted_voter["id"], candidate["id"])
+        Voter.objects.filter(pk=voted_voter["id"]).update(has_voted=False)
+        Voter.objects.filter(pk=flag_only_voter["id"]).update(has_voted=True)
+
+        response = self.client.get("/votes/statistics")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["total_votes"], 1)
+        self.assertEqual(response.data["total_voters_voted"], 1)
 
     def test_cannot_delete_voter_or_candidate_with_votes(self):
         voter = self.post_voter().data

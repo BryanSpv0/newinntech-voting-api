@@ -81,6 +81,9 @@ class VoteStatisticsView(APIView):
             .order_by("id")
         )
         total_votes = sum(candidate.vote_total for candidate in candidates)
+        total_voters_voted = Vote.objects.aggregate(
+            total_voters_voted=Count("voter_id", distinct=True)
+        )["total_voters_voted"]
 
         results = [
             {
@@ -99,6 +102,7 @@ class VoteStatisticsView(APIView):
         return Response(
             {
                 "total_votes": total_votes,
+                "total_voters_voted": total_voters_voted,
                 "candidates": results,
             }
         )

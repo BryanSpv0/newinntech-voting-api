@@ -184,6 +184,7 @@ Respuesta `201 Created`:
 ```json
 {
   "total_votes": 3,
+  "total_voters_voted": 3,
   "candidates": [
     {
       "candidate_id": 1,
@@ -203,7 +204,7 @@ Respuesta `201 Created`:
 }
 ```
 
-La captura corresponde a una respuesta real del endpoint, generada con datos de demostración en la base aislada de pruebas:
+La captura corresponde a una respuesta real del endpoint cuando todavía no hay votos:
 
 ![Respuesta del endpoint de estadísticas](statistics.png)
 
