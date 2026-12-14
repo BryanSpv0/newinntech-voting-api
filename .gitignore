@@ -1,0 +1,12 @@
+.venv/
+__pycache__/
+**/__pycache__/
+.env
+.vscode/
+*.py[cod]
+*.log
+*.tmp
+*.swp
+*.sqlite3
+.pytest_cache/
+.coverage
